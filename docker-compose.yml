@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: server
+    container_name: openclaw-scheduler-server
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - SERVER_PORT=3001
+      - DATABASE_PATH=/app/data/scheduler.db
+      - WORKSPACE_BASE=/app/data/workspaces
+      - DOCKER_SOCKET=/var/run/docker.sock
+      - AUTH_SECRET=${AUTH_SECRET:-change-me-in-production}
+      - LOG_LEVEL=info
+    restart: unless-stopped
+    # The scheduler needs Docker access to manage containers
+    group_add:
+      - "999"  # docker group (may vary by system)
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+    container_name: openclaw-scheduler-web
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:3001
+      - NEXT_PUBLIC_WS_URL=ws://localhost:3001/ws
+    depends_on:
+      - server
+    restart: unless-stopped
